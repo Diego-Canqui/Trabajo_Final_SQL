@@ -1,0 +1,12 @@
+build/
+build-rel/
+*.o
+*.a
+*.db
+*.tbl
+*.idx
+*.dot
+*.png
+*.svg
+.vscode/
+.idea/
