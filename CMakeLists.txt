@@ -50,6 +50,26 @@ add_executable(semantic_cli semantic_analyzer/main.cpp)
 target_link_libraries(semantic_cli PRIVATE compiler_core)
 
 # ==============================================================================
+# Capa de Red TCP (Servidor Concurrente + Cliente REPL)
+# ==============================================================================
+add_library(network_core STATIC
+  network/protocol.cpp
+  network/tcp_server.cpp
+  network/tcp_client.cpp
+)
+target_include_directories(network_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(network_core PUBLIC Threads::Threads)
+if(WIN32)
+  target_link_libraries(network_core PUBLIC ws2_32)
+endif()
+
+add_executable(db_server network/server_main.cpp)
+target_link_libraries(db_server PRIVATE network_core)
+
+add_executable(db_client network/client_main.cpp)
+target_link_libraries(db_client PRIVATE network_core)
+
+# ==============================================================================
 # Tests (Fase 1 + Fase 2)
 # ==============================================================================
 enable_testing()
@@ -103,3 +123,8 @@ add_test(NAME p2_grammar  COMMAND test_grammar)
 add_test(NAME p2_parser   COMMAND test_parser)
 add_test(NAME p2_catalog  COMMAND test_catalog)
 add_test(NAME p2_semantic COMMAND test_semantic)
+
+# Tests Red TCP + Concurrencia
+add_executable(test_network tests/test_network.cpp)
+target_link_libraries(test_network PRIVATE network_core)
+add_test(NAME network_tcp COMMAND test_network)

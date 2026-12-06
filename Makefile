@@ -28,8 +28,14 @@ COMPILER_SRCS = \
 	semantic_analyzer/ast_builder.cpp \
 	semantic_analyzer/semantic_analyzer.cpp
 
+NETWORK_SRCS = \
+	network/protocol.cpp \
+	network/tcp_server.cpp \
+	network/tcp_client.cpp
+
 STORAGE_OBJS  = $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(STORAGE_SRCS))
 COMPILER_OBJS = $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(COMPILER_SRCS))
+NETWORK_OBJS  = $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(NETWORK_SRCS))
 
 P1_TEST_SRCS = \
 	tests/phase1/test_main.cpp \
@@ -44,7 +50,7 @@ P1_TEST_SRCS = \
 	tests/phase1/test_btree_read.cpp \
 	tests/phase1/test_tree_invariants.cpp
 
-all: semantic_cli tests_phase1 test_lexer test_grammar test_parser test_catalog test_semantic
+all: semantic_cli db_server db_client tests_phase1 test_lexer test_grammar test_parser test_catalog test_semantic test_network
 
 $(BUILD_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)
@@ -55,6 +61,18 @@ $(BUILD_DIR)/libstorage_core.a: $(STORAGE_OBJS)
 
 $(BUILD_DIR)/libcompiler_core.a: $(COMPILER_OBJS)
 	ar rcs $@ $^
+
+$(BUILD_DIR)/libnetwork_core.a: $(NETWORK_OBJS)
+	ar rcs $@ $^
+
+db_server: network/server_main.cpp $(BUILD_DIR)/libnetwork_core.a
+	$(CXX) $(CXXFLAGS) $(INCLUDES) $^ -o $(BUILD_DIR)/$@
+
+db_client: network/client_main.cpp $(BUILD_DIR)/libnetwork_core.a
+	$(CXX) $(CXXFLAGS) $(INCLUDES) $^ -o $(BUILD_DIR)/$@
+
+test_network: tests/test_network.cpp $(BUILD_DIR)/libnetwork_core.a
+	$(CXX) $(CXXFLAGS) $(INCLUDES) $^ -o $(BUILD_DIR)/$@
 
 semantic_cli: semantic_analyzer/main.cpp $(BUILD_DIR)/libcompiler_core.a
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $^ -o $(BUILD_DIR)/$@
@@ -77,7 +95,7 @@ test_catalog: tests/phase2/test_catalog.cpp $(BUILD_DIR)/libcompiler_core.a
 test_semantic: tests/phase2/test_semantic.cpp $(BUILD_DIR)/libcompiler_core.a
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $^ -o $(BUILD_DIR)/$@
 
-test: tests_phase1 test_lexer test_grammar test_parser test_catalog test_semantic
+test: tests_phase1 test_lexer test_grammar test_parser test_catalog test_semantic test_network
 	@echo "=== Running Phase 1 tests ==="
 	./$(BUILD_DIR)/tests_phase1
 	@echo "=== Running Phase 2 tests ==="
@@ -86,8 +104,10 @@ test: tests_phase1 test_lexer test_grammar test_parser test_catalog test_semanti
 	./$(BUILD_DIR)/test_parser
 	./$(BUILD_DIR)/test_catalog
 	./$(BUILD_DIR)/test_semantic
+	@echo "=== Running Network tests ==="
+	./$(BUILD_DIR)/test_network
 
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all test clean semantic_cli tests_phase1 test_lexer test_grammar test_parser test_catalog test_semantic
+.PHONY: all test clean semantic_cli db_server db_client tests_phase1 test_lexer test_grammar test_parser test_catalog test_semantic test_network
