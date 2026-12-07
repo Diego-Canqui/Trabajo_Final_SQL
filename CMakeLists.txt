@@ -50,6 +50,20 @@ add_executable(semantic_cli semantic_analyzer/main.cpp)
 target_link_libraries(semantic_cli PRIVATE compiler_core)
 
 # ==============================================================================
+# Motor de Ejecucion SQL en Disco (Thread-Safe + Evaluador AST)
+# ==============================================================================
+add_library(execution_core STATIC
+  execution_engine/storage_adapter.cpp
+  execution_engine/expression_evaluator.cpp
+  execution_engine/query_executor.cpp
+)
+target_include_directories(execution_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(execution_core PUBLIC storage_core compiler_core Threads::Threads)
+
+add_executable(seed_data tools/seed_data.cpp)
+target_link_libraries(seed_data PRIVATE execution_core)
+
+# ==============================================================================
 # Tests (Fase 1 + Fase 2)
 # ==============================================================================
 enable_testing()
@@ -103,3 +117,8 @@ add_test(NAME p2_grammar  COMMAND test_grammar)
 add_test(NAME p2_parser   COMMAND test_parser)
 add_test(NAME p2_catalog  COMMAND test_catalog)
 add_test(NAME p2_semantic COMMAND test_semantic)
+
+# Tests Motor de Ejecucion SQL + Concurrencia
+add_executable(test_execution tests/test_execution.cpp)
+target_link_libraries(test_execution PRIVATE execution_core)
+add_test(NAME execution_engine COMMAND test_execution)
