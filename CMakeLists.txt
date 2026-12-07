@@ -64,7 +64,27 @@ add_executable(seed_data tools/seed_data.cpp)
 target_link_libraries(seed_data PRIVATE execution_core)
 
 # ==============================================================================
-# Tests (Fase 1 + Fase 2)
+# Capa de Red TCP (Servidor Concurrente + Cliente REPL)
+# ==============================================================================
+add_library(network_core STATIC
+  network/protocol.cpp
+  network/tcp_server.cpp
+  network/tcp_client.cpp
+)
+target_include_directories(network_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(network_core PUBLIC Threads::Threads)
+if(WIN32)
+  target_link_libraries(network_core PUBLIC ws2_32)
+endif()
+
+add_executable(db_server network/server_main.cpp)
+target_link_libraries(db_server PRIVATE network_core execution_core)
+
+add_executable(db_client network/client_main.cpp)
+target_link_libraries(db_client PRIVATE network_core)
+
+# ==============================================================================
+# Tests (Fase 1 + Fase 2 + Motor de Ejecucion + Red TCP)
 # ==============================================================================
 enable_testing()
 
@@ -122,3 +142,8 @@ add_test(NAME p2_semantic COMMAND test_semantic)
 add_executable(test_execution tests/test_execution.cpp)
 target_link_libraries(test_execution PRIVATE execution_core)
 add_test(NAME execution_engine COMMAND test_execution)
+
+# Tests Red TCP + Concurrencia
+add_executable(test_network tests/test_network.cpp)
+target_link_libraries(test_network PRIVATE network_core)
+add_test(NAME network_tcp COMMAND test_network)
