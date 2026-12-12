@@ -56,6 +56,20 @@ public:
                                int32_t key,
                                std::vector<Tuple>& outTuples) const;
 
+    // Inserta una tupla en disco (HeapFile + BTree si tiene PK INT) bajo bloqueo exclusivo por tabla.
+    // Rechaza claves primarias duplicadas consultando el BTree antes de escribir.
+    RowID insertTuple(const std::string& tableName,
+                      const Tuple& tuple,
+                      bool hasIntPrimaryKey,
+                      int32_t primaryKeyValue) const;
+
+    // Crea e inicializa en disco los archivos .tbl (HeapFile) y opcionalmente .idx (BTree con raiz vacia).
+    void createTableStorage(const std::string& tablePath,
+                            bool createPrimaryKeyIndex) const;
+
+    // Devuelve la cantidad de registros persistidos en el HeapFile de la tabla.
+    size_t tableRecordCount(const std::string& tableName) const;
+
     // Resuelve la ruta fisica al archivo .tbl de una tabla del catalogo.
     std::string resolveTablePath(const std::string& tableName) const;
 

@@ -25,8 +25,17 @@ public:
     // Retorna las columnas de una tabla en su orden ordinal (útil para expandir SELECT *)
     std::vector<ColumnMetadata> getOrderedColumns(const std::string& tableName) const;
 
+    // Retorna todas las tablas registradas ordenadas alfabéticamente por nombre
+    std::vector<TableMetadata> listTables() const;
+
     // Carga metadatos desde archivo CSV (formato: tabla,ruta,columna,posicion,tipo,pk,nullable)
     bool loadFromCSV(const std::string& filePath);
+
+    // Igual que loadFromCSV, pero retorna true incluso si el archivo solo tiene cabecera (BD vacía)
+    bool loadFromCSVAllowEmpty(const std::string& filePath);
+
+    // Persiste todo el catálogo actual en el archivo CSV indicado
+    bool saveToCSV(const std::string& filePath) const;
 
     // Carga un esquema de prueba en memoria (>= 3 tablas con distintos tipos)
     void loadDefaultSchema();

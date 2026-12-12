@@ -33,24 +33,26 @@ int main() {
     const GrammarSets follow = calculateFollowSets(grammar, first);
     int failures = 0;
 
-    failures += !expectSet(first, "CONSULTA", {"SELECT_KW"});
+    failures += !expectSet(first, "CONSULTA", {
+        "SELECT_KW", "INSERT_KW", "CREATE_KW", "USE_KW", "SHOW_KW"
+    });
     failures += !expectSet(first, "COLUMNA", {"STAR", "IDENTIFIER"});
     failures += !expectSet(first, "LISTA_ID", {"IDENTIFIER"});
     failures += !expectSet(first, "LISTA_ID_PRIMA", {"COMMA", EPSILON});
     failures += !expectSet(first, "CONDICION", {"WHERE_KW", EPSILON});
     failures += !expectSet(first, "EXPR_OR", {
-        "IDENTIFIER", "STRING", "LPAREN", "INTEGER", "DECIMAL"
+        "IDENTIFIER", "STRING", "TRUE_KW", "FALSE_KW", "LPAREN", "INTEGER", "DECIMAL"
     });
     failures += !expectSet(first, "EXPR_OR_PRIMA", {"OR_KW", EPSILON});
     failures += !expectSet(first, "EXPR_AND", {
-        "IDENTIFIER", "STRING", "LPAREN", "INTEGER", "DECIMAL"
+        "IDENTIFIER", "STRING", "TRUE_KW", "FALSE_KW", "LPAREN", "INTEGER", "DECIMAL"
     });
     failures += !expectSet(first, "EXPR_AND_PRIMA", {"AND_KW", EPSILON});
     failures += !expectSet(first, "PREDICADO", {
-        "IDENTIFIER", "STRING", "LPAREN", "INTEGER", "DECIMAL"
+        "IDENTIFIER", "STRING", "TRUE_KW", "FALSE_KW", "LPAREN", "INTEGER", "DECIMAL"
     });
     failures += !expectSet(first, "VALOR", {
-        "IDENTIFIER", "STRING", "LPAREN", "INTEGER", "DECIMAL"
+        "IDENTIFIER", "STRING", "TRUE_KW", "FALSE_KW", "LPAREN", "INTEGER", "DECIMAL"
     });
     failures += !expectSet(first, "EXPR_NUM_PRIMA", {"PLUS", "MINUS", EPSILON});
     failures += !expectSet(first, "TERM_PRIMA", {"STAR", "SLASH", EPSILON});
@@ -63,8 +65,8 @@ int main() {
 
     failures += !expectSet(follow, "CONSULTA", {END_MARKER});
     failures += !expectSet(follow, "COLUMNA", {"FROM_KW"});
-    failures += !expectSet(follow, "LISTA_ID", {"FROM_KW"});
-    failures += !expectSet(follow, "LISTA_ID_PRIMA", {"FROM_KW"});
+    failures += !expectSet(follow, "LISTA_ID", {"FROM_KW", "RPAREN"});
+    failures += !expectSet(follow, "LISTA_ID_PRIMA", {"FROM_KW", "RPAREN"});
     failures += !expectSet(follow, "CONDICION", {"SEMICOLON"});
     failures += !expectSet(follow, "EXPR_OR", {"SEMICOLON"});
     failures += !expectSet(follow, "EXPR_OR_PRIMA", {"SEMICOLON"});
@@ -76,7 +78,7 @@ int main() {
         "AND_KW", "OR_KW", "SEMICOLON"
     });
     failures += !expectSet(follow, "OP_COMP", {
-        "IDENTIFIER", "STRING", "LPAREN", "INTEGER", "DECIMAL"
+        "IDENTIFIER", "STRING", "TRUE_KW", "FALSE_KW", "LPAREN", "INTEGER", "DECIMAL"
     });
     failures += !expectSet(follow, "EXPR_NUM", {
         "EQUAL", "NOT_EQUAL", "LESS", "GREATER", "LESS_EQUAL", "GREATER_EQUAL",

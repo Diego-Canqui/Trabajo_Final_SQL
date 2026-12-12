@@ -48,6 +48,40 @@ bool isQuitCommand(const std::string& raw) {
     return t == "exit" || t == "quit" || t == "\\q";
 }
 
+bool isListTablesCommand(const std::string& raw) {
+    std::string t = toLower(trim(raw));
+    if (!t.empty() && t.back() == ';') {
+        t.pop_back();
+        t = trim(t);
+    }
+    return t == "\\dt";
+}
+
+bool isHelpCommand(const std::string& raw) {
+    std::string t = toLower(trim(raw));
+    if (!t.empty() && t.back() == ';') {
+        t.pop_back();
+        t = trim(t);
+    }
+    return t == "\\h" || t == "\\?" || t == "help";
+}
+
+void printHelp() {
+    std::cout << "\nComandos disponibles:\n"
+              << "  \\dt                                  Lista las tablas de la base de datos activa\n"
+              << "  \\h                                   Muestra esta ayuda\n"
+              << "  \\q | exit | quit                     Cierra el cliente\n\n"
+              << "Sentencias SQL soportadas (terminadas en ';'):\n"
+              << "  SHOW DATABASES;                      Lista las bases de datos existentes\n"
+              << "  SHOW TABLES;                         Lista las tablas de la BD activa\n"
+              << "  CREATE DATABASE <nombre>;            Crea una nueva base de datos persistente\n"
+              << "  USE <nombre>;                        Cambia la base de datos activa\n"
+              << "  CREATE TABLE <t> (c1 INT PRIMARY KEY, c2 VARCHAR, c3 FLOAT, c4 BOOL);\n"
+              << "  INSERT INTO <t> VALUES (v1, v2, ...);\n"
+              << "  INSERT INTO <t> (c1, c2, ...) VALUES (v1, v2, ...);\n"
+              << "  SELECT * | c1, c2 FROM <t> [WHERE <condicion>];\n\n";
+}
+
 // Extrae sentencias terminadas en ';' ignorando punto y coma dentro de comillas simples.
 std::vector<std::string> extractStatements(std::string& buffer, bool& inString) {
     std::vector<std::string> stmts;
@@ -127,8 +161,10 @@ int main(int argc, char* argv[]) {
 
     const bool interactive = ISATTY(FILENO(stdin)) != 0;
     if (interactive) {
-        std::cout << "Conectado a " << host << ":" << port
-                  << ". Escribe SQL terminado en ';' (o 'exit' / 'quit').\n";
+        std::cout << "==========================================================\n"
+                  << "  Motor SQL Cliente-Servidor  (" << host << ":" << port << ")\n"
+                  << "  Escribe SQL terminado en ';' | '\\dt' tablas | '\\h' ayuda | '\\q' salir\n"
+                  << "==========================================================\n";
     }
 
     std::string buffer;
@@ -144,8 +180,23 @@ int main(int argc, char* argv[]) {
             break;
         }
 
-        if (trim(buffer).empty() && isQuitCommand(line)) {
-            break;
+        if (trim(buffer).empty()) {
+            if (isQuitCommand(line)) {
+                break;
+            }
+            if (isHelpCommand(line)) {
+                printHelp();
+                continue;
+            }
+            if (isListTablesCommand(line)) {
+                engine::QueryResult res;
+                if (!client.execute("SHOW TABLES;", res, &err)) {
+                    std::cerr << "[db_client] " << err << "\n";
+                    return 1;
+                }
+                std::cout << network::TCPClient::formatResult(res);
+                continue;
+            }
         }
 
         if (!buffer.empty()) {

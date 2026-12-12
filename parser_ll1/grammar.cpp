@@ -82,10 +82,17 @@ const Grammar& sqlGrammar() {
             "CONSULTA", "COLUMNA", "LISTA_ID", "LISTA_ID_PRIMA",
             "CONDICION", "EXPR_OR", "EXPR_OR_PRIMA", "EXPR_AND",
             "EXPR_AND_PRIMA", "PREDICADO", "VALOR", "OP_COMP",
-            "EXPR_NUM", "EXPR_NUM_PRIMA", "TERM", "TERM_PRIMA", "FACTOR"
+            "EXPR_NUM", "EXPR_NUM_PRIMA", "TERM", "TERM_PRIMA", "FACTOR",
+            "INSERT_COLS", "LISTA_VAL", "LISTA_VAL_PRIMA", "LITERAL_VAL", "NUM_LIT",
+            "CREATE_TARGET", "LISTA_COL_DEF", "LISTA_COL_DEF_PRIMA", "COL_DEF",
+            "TIPO_DATO", "VARCHAR_LEN", "COL_PK", "SHOW_TARGET"
         },
         {
             "SELECT_KW", "FROM_KW", "WHERE_KW", "AND_KW", "OR_KW",
+            "INSERT_KW", "INTO_KW", "VALUES_KW", "CREATE_KW", "TABLE_KW",
+            "DATABASE_KW", "USE_KW", "SHOW_KW", "TABLES_KW", "DATABASES_KW",
+            "PRIMARY_KW", "KEY_KW", "INT_KW", "FLOAT_KW", "VARCHAR_KW",
+            "BOOLEAN_KW", "TRUE_KW", "FALSE_KW",
             "IDENTIFIER", "INTEGER", "DECIMAL", "STRING", "EQUAL",
             "NOT_EQUAL", "LESS", "GREATER", "LESS_EQUAL", "GREATER_EQUAL",
             "COMMA", "SEMICOLON", "STAR", "PLUS", "MINUS", "SLASH",
@@ -94,6 +101,12 @@ const Grammar& sqlGrammar() {
         {
             {"CONSULTA", {"SELECT_KW", "COLUMNA", "FROM_KW", "IDENTIFIER",
                           "CONDICION", "SEMICOLON"}},
+            {"CONSULTA", {"INSERT_KW", "INTO_KW", "IDENTIFIER", "INSERT_COLS",
+                          "VALUES_KW", "LPAREN", "LISTA_VAL", "RPAREN", "SEMICOLON"}},
+            {"CONSULTA", {"CREATE_KW", "CREATE_TARGET", "SEMICOLON"}},
+            {"CONSULTA", {"USE_KW", "IDENTIFIER", "SEMICOLON"}},
+            {"CONSULTA", {"SHOW_KW", "SHOW_TARGET", "SEMICOLON"}},
+
             {"COLUMNA", {"STAR"}},
             {"COLUMNA", {"LISTA_ID"}},
             {"LISTA_ID", {"IDENTIFIER", "LISTA_ID_PRIMA"}},
@@ -110,6 +123,8 @@ const Grammar& sqlGrammar() {
             {"PREDICADO", {"VALOR", "OP_COMP", "VALOR"}},
             {"VALOR", {"IDENTIFIER"}},
             {"VALOR", {"STRING"}},
+            {"VALOR", {"TRUE_KW"}},
+            {"VALOR", {"FALSE_KW"}},
             {"VALOR", {"EXPR_NUM"}},
             {"OP_COMP", {"EQUAL"}},
             {"OP_COMP", {"NOT_EQUAL"}},
@@ -127,7 +142,39 @@ const Grammar& sqlGrammar() {
             {"TERM_PRIMA", {}},
             {"FACTOR", {"LPAREN", "EXPR_NUM", "RPAREN"}},
             {"FACTOR", {"INTEGER"}},
-            {"FACTOR", {"DECIMAL"}}
+            {"FACTOR", {"DECIMAL"}},
+
+            {"INSERT_COLS", {"LPAREN", "LISTA_ID", "RPAREN"}},
+            {"INSERT_COLS", {}},
+            {"LISTA_VAL", {"LITERAL_VAL", "LISTA_VAL_PRIMA"}},
+            {"LISTA_VAL_PRIMA", {"COMMA", "LISTA_VAL"}},
+            {"LISTA_VAL_PRIMA", {}},
+            {"LITERAL_VAL", {"INTEGER"}},
+            {"LITERAL_VAL", {"DECIMAL"}},
+            {"LITERAL_VAL", {"MINUS", "NUM_LIT"}},
+            {"LITERAL_VAL", {"STRING"}},
+            {"LITERAL_VAL", {"TRUE_KW"}},
+            {"LITERAL_VAL", {"FALSE_KW"}},
+            {"NUM_LIT", {"INTEGER"}},
+            {"NUM_LIT", {"DECIMAL"}},
+
+            {"CREATE_TARGET", {"TABLE_KW", "IDENTIFIER", "LPAREN", "LISTA_COL_DEF", "RPAREN"}},
+            {"CREATE_TARGET", {"DATABASE_KW", "IDENTIFIER"}},
+            {"LISTA_COL_DEF", {"COL_DEF", "LISTA_COL_DEF_PRIMA"}},
+            {"LISTA_COL_DEF_PRIMA", {"COMMA", "LISTA_COL_DEF"}},
+            {"LISTA_COL_DEF_PRIMA", {}},
+            {"COL_DEF", {"IDENTIFIER", "TIPO_DATO", "COL_PK"}},
+            {"TIPO_DATO", {"INT_KW"}},
+            {"TIPO_DATO", {"FLOAT_KW"}},
+            {"TIPO_DATO", {"VARCHAR_KW", "VARCHAR_LEN"}},
+            {"TIPO_DATO", {"BOOLEAN_KW"}},
+            {"VARCHAR_LEN", {"LPAREN", "INTEGER", "RPAREN"}},
+            {"VARCHAR_LEN", {}},
+            {"COL_PK", {"PRIMARY_KW", "KEY_KW"}},
+            {"COL_PK", {}},
+
+            {"SHOW_TARGET", {"TABLES_KW"}},
+            {"SHOW_TARGET", {"DATABASES_KW"}}
         }
     };
     return grammar;

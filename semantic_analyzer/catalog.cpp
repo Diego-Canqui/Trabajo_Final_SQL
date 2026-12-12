@@ -1,4 +1,5 @@
 #include "catalog.h"
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -44,9 +45,19 @@ std::vector<ColumnMetadata> CatalogManager::getOrderedColumns(const std::string&
     return table->orderedColumns;
 }
 
-// TODO (Persona 1): Extender o personalizar la carga de metadatos desde archivo
-// y definir el archivo de esquema definitivo del equipo en feat/catalog-ast.
-bool CatalogManager::loadFromCSV(const std::string& filePath) {
+std::vector<TableMetadata> CatalogManager::listTables() const {
+    std::vector<TableMetadata> result;
+    result.reserve(tables_.size());
+    for (const auto& kv : tables_) {
+        result.push_back(kv.second);
+    }
+    std::sort(result.begin(), result.end(), [](const TableMetadata& a, const TableMetadata& b) {
+        return toLowerAscii(a.name) < toLowerAscii(b.name);
+    });
+    return result;
+}
+
+bool CatalogManager::loadFromCSVAllowEmpty(const std::string& filePath) {
     std::ifstream file(filePath);
     if (!file.is_open()) {
         return false;
@@ -55,6 +66,9 @@ bool CatalogManager::loadFromCSV(const std::string& filePath) {
     std::string line;
     bool firstLine = true;
     while (std::getline(file, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
         if (line.empty()) continue;
         if (firstLine) {
             firstLine = false;
@@ -91,7 +105,37 @@ bool CatalogManager::loadFromCSV(const std::string& filePath) {
         tables_[key].addColumn(col);
     }
 
+    return true;
+}
+
+// TODO (Persona 1): Extender o personalizar la carga de metadatos desde archivo
+// y definir el archivo de esquema definitivo del equipo en feat/catalog-ast.
+bool CatalogManager::loadFromCSV(const std::string& filePath) {
+    if (!loadFromCSVAllowEmpty(filePath)) {
+        return false;
+    }
     return !tables_.empty();
+}
+
+bool CatalogManager::saveToCSV(const std::string& filePath) const {
+    std::ofstream out(filePath, std::ios::trunc);
+    if (!out.is_open()) {
+        return false;
+    }
+    out << "table,storage_path,column,position,type,pk,nullable\n";
+    for (const auto& table : listTables()) {
+        for (const auto& col : table.orderedColumns) {
+            out << table.name << ","
+                << table.storagePath << ","
+                << col.name << ","
+                << col.ordinalPosition << ","
+                << dataTypeToString(col.type) << ","
+                << (col.isPrimaryKey ? "true" : "false") << ","
+                << (col.isNullable ? "true" : "false") << "\n";
+        }
+    }
+    out.flush();
+    return out.good();
 }
 
 void CatalogManager::loadDefaultSchema() {

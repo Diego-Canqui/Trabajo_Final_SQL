@@ -9,6 +9,24 @@ enum class TokenType {
     WHERE_KW,
     AND_KW,
     OR_KW,
+    INSERT_KW,
+    INTO_KW,
+    VALUES_KW,
+    CREATE_KW,
+    TABLE_KW,
+    DATABASE_KW,
+    USE_KW,
+    SHOW_KW,
+    TABLES_KW,
+    DATABASES_KW,
+    PRIMARY_KW,
+    KEY_KW,
+    INT_KW,
+    FLOAT_KW,
+    VARCHAR_KW,
+    BOOLEAN_KW,
+    TRUE_KW,
+    FALSE_KW,
 
     // Nombres de tablas, columnas, etc.
     IDENTIFIER,
@@ -60,6 +78,24 @@ inline std::string tokenTypeToString(TokenType type) {
         case TokenType::WHERE_KW:      return "WHERE_KW";
         case TokenType::AND_KW:        return "AND_KW";
         case TokenType::OR_KW:         return "OR_KW";
+        case TokenType::INSERT_KW:     return "INSERT_KW";
+        case TokenType::INTO_KW:       return "INTO_KW";
+        case TokenType::VALUES_KW:     return "VALUES_KW";
+        case TokenType::CREATE_KW:     return "CREATE_KW";
+        case TokenType::TABLE_KW:      return "TABLE_KW";
+        case TokenType::DATABASE_KW:   return "DATABASE_KW";
+        case TokenType::USE_KW:        return "USE_KW";
+        case TokenType::SHOW_KW:       return "SHOW_KW";
+        case TokenType::TABLES_KW:     return "TABLES_KW";
+        case TokenType::DATABASES_KW:  return "DATABASES_KW";
+        case TokenType::PRIMARY_KW:    return "PRIMARY_KW";
+        case TokenType::KEY_KW:        return "KEY_KW";
+        case TokenType::INT_KW:        return "INT_KW";
+        case TokenType::FLOAT_KW:      return "FLOAT_KW";
+        case TokenType::VARCHAR_KW:    return "VARCHAR_KW";
+        case TokenType::BOOLEAN_KW:    return "BOOLEAN_KW";
+        case TokenType::TRUE_KW:       return "TRUE_KW";
+        case TokenType::FALSE_KW:      return "FALSE_KW";
         case TokenType::IDENTIFIER:    return "IDENTIFIER";
         case TokenType::INTEGER:       return "INTEGER";
         case TokenType::DECIMAL:       return "DECIMAL";

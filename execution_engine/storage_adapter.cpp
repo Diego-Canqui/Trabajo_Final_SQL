@@ -149,4 +149,113 @@ bool StorageAdapter::indexScanByPrimaryKey(const std::string& tableName,
     return true;
 }
 
+RowID StorageAdapter::insertTuple(const std::string& tableName,
+                                  const Tuple& tuple,
+                                  bool hasIntPrimaryKey,
+                                  int32_t primaryKeyValue) const {
+    const std::string tableKey = semantic::toLowerAscii(tableName);
+    const std::string tablePath = resolveTablePath(tableName);
+    const std::string idxPath = indexPathFor(tablePath);
+
+    std::error_code ec;
+    if (!std::filesystem::exists(tablePath, ec) || ec) {
+        throw std::runtime_error("Archivo de tabla no encontrado en disco: '" + tablePath + "'.");
+    }
+
+    // Bloqueo exclusivo por tabla: bloquea lectores y otros escritores en esta tabla,
+    // sin afectar operaciones concurrentes sobre otras tablas.
+    std::unique_lock<std::shared_mutex> lock(mutexForTable(tableKey));
+
+    PageManager heapPm;
+    if (PageManager::open(tablePath, pageSize_, heapPm) != Status::Ok) {
+        throw std::runtime_error("Archivo de tabla corrupto o incompatible: '" + tablePath + "'.");
+    }
+
+    PageManager idxPm;
+    BTree tree;
+    bool useIndex = false;
+    if (hasIntPrimaryKey) {
+        if (PageManager::open(idxPath, pageSize_, idxPm) != Status::Ok) {
+            throw std::runtime_error("No se pudo abrir el archivo de indice B+: '" + idxPath + "'.");
+        }
+        if (BTree::open(idxPm, tree) != Status::Ok) {
+            throw std::runtime_error("Indice B+ corrupto: '" + idxPath + "'.");
+        }
+        useIndex = true;
+
+        // Validar unicidad de PRIMARY KEY antes de escribir en HeapFile
+        if (!tree.search(primaryKeyValue).empty()) {
+            throw std::runtime_error(
+                "Clave primaria duplicada: ya existe un registro con PK = " +
+                std::to_string(primaryKeyValue) + " en la tabla '" + tableName + "'.");
+        }
+    }
+
+    HeapFile heap(heapPm);
+    RowID rid{};
+    const Status insSt = heap.insert(tuple, rid);
+    if (insSt != Status::Ok) {
+        throw std::runtime_error("Error al insertar tupla en HeapFile de '" + tableName + "'.");
+    }
+    heap.flush();
+
+    if (useIndex) {
+        const Status idxSt = tree.insert(primaryKeyValue, rid);
+        if (idxSt != Status::Ok) {
+            throw std::runtime_error("Error al actualizar indice B+ de '" + tableName + "'.");
+        }
+        idxPm.flush();
+    }
+
+    return rid;
+}
+
+void StorageAdapter::createTableStorage(const std::string& tablePath,
+                                        bool createPrimaryKeyIndex) const {
+    namespace fs = std::filesystem;
+    fs::path p(tablePath);
+    if (p.has_parent_path()) {
+        std::error_code ec;
+        fs::create_directories(p.parent_path(), ec);
+    }
+
+    PageManager heapPm;
+    if (PageManager::open(tablePath, pageSize_, heapPm) != Status::Ok) {
+        throw std::runtime_error("No se pudo crear archivo de tabla en disco: '" + tablePath + "'.");
+    }
+    HeapFile heap(heapPm);
+    heap.flush();
+
+    if (createPrimaryKeyIndex) {
+        const std::string idxPath = indexPathFor(tablePath);
+        PageManager idxPm;
+        if (PageManager::open(idxPath, pageSize_, idxPm) != Status::Ok) {
+            throw std::runtime_error("No se pudo crear archivo de indice B+: '" + idxPath + "'.");
+        }
+        BTree tree;
+        if (BTree::open(idxPm, tree) != Status::Ok) {
+            throw std::runtime_error("No se pudo inicializar raiz del BTree en: '" + idxPath + "'.");
+        }
+        idxPm.flush();
+    }
+}
+
+size_t StorageAdapter::tableRecordCount(const std::string& tableName) const {
+    const std::string tableKey = semantic::toLowerAscii(tableName);
+    const std::string tablePath = resolveTablePath(tableName);
+
+    std::error_code ec;
+    if (!std::filesystem::exists(tablePath, ec) || ec) {
+        return 0;
+    }
+
+    std::shared_lock<std::shared_mutex> lock(mutexForTable(tableKey));
+    PageManager heapPm;
+    if (PageManager::open(tablePath, pageSize_, heapPm) != Status::Ok) {
+        return 0;
+    }
+    HeapFile heap(heapPm);
+    return heap.recordCount();
+}
+
 } // namespace engine

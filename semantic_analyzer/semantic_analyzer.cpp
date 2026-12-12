@@ -34,12 +34,13 @@ void SemanticResult::printErrors(std::ostream& os) const {
 }
 
 void SemanticResult::printDecoratedAST(std::ostream& os) const {
-    if (!ast) {
+    ASTNode* root = rootNode();
+    if (!root) {
         os << "(AST no disponible)\n";
         return;
     }
     os << "=== AST DECORADO ===\n";
-    ast->print(os, 0);
+    root->print(os, 0);
     os << "====================\n";
 }
 
@@ -52,14 +53,26 @@ SemanticResult SemanticAnalyzer::analyzeQuery(const std::string& sqlQuery, bool 
     ASTBuildResult buildRes = builder.build(sqlQuery, verboseParser);
 
     result.parseResult = std::move(buildRes.parseResult);
-    if (!buildRes.success || !buildRes.ast) {
+    if (!buildRes.success || !buildRes.rootNode()) {
         result.success = false;
         result.lexicalOrSyntaxFailed = true;
         return result;
     }
 
-    result.ast = std::move(buildRes.ast);
-    result.success = analyzeAST(*result.ast, result.errors, result.warnings);
+    if (buildRes.ast) {
+        result.ast = std::move(buildRes.ast);
+        result.success = analyzeAST(*result.ast, result.errors, result.warnings);
+        return result;
+    }
+
+    result.statement = std::move(buildRes.statement);
+    if (auto* ins = dynamic_cast<InsertStmtNode*>(result.statement.get())) {
+        result.success = analyzeInsertAST(*ins, result.errors);
+    } else if (auto* ct = dynamic_cast<CreateTableStmtNode*>(result.statement.get())) {
+        result.success = analyzeCreateTableAST(*ct, result.errors);
+    } else {
+        result.success = true;
+    }
     return result;
 }
 
@@ -96,6 +109,175 @@ bool SemanticAnalyzer::analyzeAST(SelectStmtNode& stmt,
                 stmt.whereClause->column,
                 false
             });
+        }
+    }
+
+    return errors.size() == initialErrors;
+}
+
+bool SemanticAnalyzer::analyzeInsertAST(InsertStmtNode& stmt,
+                                        std::vector<SemanticError>& errors) const {
+    size_t initialErrors = errors.size();
+
+    const TableMetadata* table = catalog_.getTable(stmt.tableName);
+    if (!table) {
+        errors.push_back({
+            SemanticErrorType::TABLE_NOT_FOUND,
+            "La tabla '" + stmt.tableName + "' no existe en el catálogo del sistema.",
+            stmt.tableName,
+            stmt.tableLine,
+            stmt.tableColumn,
+            false
+        });
+        return false;
+    }
+
+    const size_t expectedCols = table->orderedColumns.size();
+
+    if (!stmt.targetColumns.empty()) {
+        if (stmt.targetColumns.size() != stmt.values.size()) {
+            errors.push_back({
+                SemanticErrorType::COLUMN_COUNT_MISMATCH,
+                "La cantidad de columnas (" + std::to_string(stmt.targetColumns.size()) +
+                    ") no coincide con la cantidad de valores (" + std::to_string(stmt.values.size()) + ").",
+                stmt.tableName,
+                stmt.tableLine,
+                stmt.tableColumn,
+                false
+            });
+            return false;
+        }
+        if (stmt.targetColumns.size() != expectedCols) {
+            errors.push_back({
+                SemanticErrorType::COLUMN_COUNT_MISMATCH,
+                "La tabla '" + stmt.tableName + "' requiere exactamente " + std::to_string(expectedCols) +
+                    " columnas, pero se especificaron " + std::to_string(stmt.targetColumns.size()) + ".",
+                stmt.tableName,
+                stmt.tableLine,
+                stmt.tableColumn,
+                false
+            });
+            return false;
+        }
+
+        std::unordered_set<std::string> seen;
+        std::vector<std::unique_ptr<LiteralNode>> reordered(expectedCols);
+        for (size_t i = 0; i < stmt.targetColumns.size(); ++i) {
+            const std::string& colName = stmt.targetColumns[i];
+            const ColumnMetadata* colMeta = catalog_.getColumn(stmt.tableName, colName);
+            if (!colMeta) {
+                errors.push_back({
+                    SemanticErrorType::COLUMN_NOT_FOUND,
+                    "La columna '" + colName + "' no pertenece a la tabla '" + stmt.tableName + "'.",
+                    colName,
+                    stmt.tableLine,
+                    stmt.tableColumn,
+                    false
+                });
+                continue;
+            }
+            const std::string norm = toLowerAscii(colName);
+            if (seen.count(norm) > 0) {
+                errors.push_back({
+                    SemanticErrorType::DUPLICATE_COLUMN,
+                    "La columna '" + colName + "' está repetida en la lista de INSERT.",
+                    colName,
+                    stmt.tableLine,
+                    stmt.tableColumn,
+                    false
+                });
+                continue;
+            }
+            seen.insert(norm);
+            reordered[static_cast<size_t>(colMeta->ordinalPosition - 1)] = std::move(stmt.values[i]);
+        }
+        if (errors.size() != initialErrors) {
+            return false;
+        }
+        stmt.values = std::move(reordered);
+    } else if (stmt.values.size() != expectedCols) {
+        errors.push_back({
+            SemanticErrorType::COLUMN_COUNT_MISMATCH,
+            "La tabla '" + stmt.tableName + "' espera " + std::to_string(expectedCols) +
+                " valores, pero se proporcionaron " + std::to_string(stmt.values.size()) + ".",
+            stmt.tableName,
+            stmt.tableLine,
+            stmt.tableColumn,
+            false
+        });
+        return false;
+    }
+
+    for (size_t i = 0; i < expectedCols; ++i) {
+        const ColumnMetadata& col = table->orderedColumns[i];
+        LiteralNode* lit = stmt.values[i].get();
+        if (!lit) continue;
+
+        bool compatible = (lit->literalType == col.type) ||
+                          (col.type == DataType::FLOAT && lit->literalType == DataType::INT);
+        if (!compatible) {
+            errors.push_back({
+                SemanticErrorType::TYPE_MISMATCH,
+                "La columna '" + col.name + "' espera tipo " + dataTypeToString(col.type) +
+                    ", pero recibió " + dataTypeToString(lit->literalType) + ".",
+                col.name,
+                lit->line,
+                lit->column,
+                false
+            });
+        } else {
+            lit->inferredType = col.type;
+        }
+    }
+
+    return errors.size() == initialErrors;
+}
+
+bool SemanticAnalyzer::analyzeCreateTableAST(CreateTableStmtNode& stmt,
+                                             std::vector<SemanticError>& errors) const {
+    size_t initialErrors = errors.size();
+
+    if (catalog_.hasTable(stmt.tableName)) {
+        errors.push_back({
+            SemanticErrorType::TABLE_ALREADY_EXISTS,
+            "La tabla '" + stmt.tableName + "' ya existe en la base de datos actual.",
+            stmt.tableName,
+            stmt.tableLine,
+            stmt.tableColumn,
+            false
+        });
+        return false;
+    }
+
+    std::unordered_set<std::string> seenCols;
+    int pkCount = 0;
+    for (const auto& col : stmt.columns) {
+        const std::string norm = toLowerAscii(col.name);
+        if (seenCols.count(norm) > 0) {
+            errors.push_back({
+                SemanticErrorType::DUPLICATE_COLUMN,
+                "La columna '" + col.name + "' está duplicada en CREATE TABLE '" + stmt.tableName + "'.",
+                col.name,
+                col.line,
+                col.column,
+                false
+            });
+        } else {
+            seenCols.insert(norm);
+        }
+
+        if (col.isPrimaryKey) {
+            pkCount++;
+            if (pkCount > 1) {
+                errors.push_back({
+                    SemanticErrorType::DUPLICATE_COLUMN,
+                    "La tabla '" + stmt.tableName + "' no puede definir más de una PRIMARY KEY.",
+                    col.name,
+                    col.line,
+                    col.column,
+                    false
+                });
+            }
         }
     }
 

@@ -1,0 +1,583 @@
+% ==============================================================================
+% Informe Técnico Final — Trabajo Final de Estructuras de Datos Avanzadas
+% Motor de Ejecución SQL en Disco y Servidor Concurrente
+% Listo para compilar en Overleaf (pdfLaTeX)
+% ==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- Codificación e idioma (es-noquoting evita que "< se vuelva comilla «) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noquoting]{babel}
+
+% --- Tipografía académica limpia + micro-ajustes para evitar texto desbordado ---
+\usepackage{newtxtext,newtxmath}
+\usepackage{inconsolata}
+\usepackage{microtype}
+
+% --- Márgenes y espaciado ---
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2.5em} % Evita que identificadores largos se salgan del margen
+
+% --- Sin encabezado ni pie de página ---
+\pagestyle{empty}
+
+% --- Tablas, gráficos, código y enlaces ---
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+% --- Colores sobrios (texto 100% negro) ---
+\definecolor{codebg}{HTML}{F7F7F7}
+\definecolor{coderule}{HTML}{555555}
+\definecolor{notebg}{HTML}{FAFAFA}
+\definecolor{placeholderbg}{HTML}{FAFAFA}
+
+\captionsetup{
+  font={small,it},
+  labelfont={bf,it},
+  skip=6pt
+}
+
+\setlist[itemize]{
+  leftmargin=1.5em,
+  itemsep=3pt,
+  topsep=4pt,
+  parsep=0pt
+}
+
+% --- Estilo de bloques de código SQL / comandos ---
+\lstset{
+  basicstyle=\ttfamily\small\color{black},
+  backgroundcolor=\color{codebg},
+  frame=leftline,
+  framesep=8pt,
+  framerule=1.5pt,
+  rulecolor=\color{coderule},
+  xleftmargin=6pt,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=8pt,
+  belowskip=8pt,
+  literate=
+    {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+    {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+    {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {→}{{$\rightarrow$}}1
+}
+
+% --- Macro segura para figuras ---
+\newcommand{\includefig}[3]{%
+  \IfFileExists{#1}{%
+    \includegraphics[width=#2,keepaspectratio]{#1}%
+  }{%
+    \fcolorbox{black!45}{placeholderbg}{%
+      \parbox[c][3.2cm][c]{0.92\textwidth}{\centering
+        \textbf{\small [ Subir imagen a Overleaf en \texttt{#1} ]}\\[4pt]
+        {\footnotesize\itshape #3}
+      }%
+    }%
+  }%
+}
+
+% --- Cuadro de nota sobria ---
+\newcommand{\notebox}[2]{%
+  \vspace{4pt}
+  \noindent\fcolorbox{black!35}{notebg}{%
+    \parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{%
+      \small\textbf{#1:} #2%
+    }%
+  }%
+  \vspace{6pt}
+}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% ==============================================================================
+% PORTADA CLÁSICA VERTICAL (ESTILO TRADICIONAL UNSA)
+% ==============================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{0.6cm}
+
+  {\large\bfseries UNIVERSIDAD NACIONAL DE SAN AGUSTÍN DE AREQUIPA}\\[5pt]
+  {\large\bfseries FACULTAD DE INGENIERÍA DE PRODUCCIÓN Y SERVICIOS}\\[5pt]
+  {\large\bfseries ESCUELA PROFESIONAL DE CIENCIA DE LA COMPUTACIÓN}
+
+  \vspace{1.2cm}
+
+  % Escudo sin deformación (keepaspectratio)
+  \IfFileExists{figuras/escudo_unsa.png}{%
+    \includegraphics[height=4.5cm,keepaspectratio]{figuras/escudo_unsa.png}%
+  }{%
+    \fcolorbox{black!35}{placeholderbg}{%
+      \parbox[c][4.2cm][c]{4.2cm}{\centering\footnotesize\itshape
+        Subir escudo en\\\texttt{figuras/escudo\_unsa.png}}%
+    }%
+  }
+
+  \vspace{1.2cm}
+
+  {\large\bfseries Trabajo Final}\\[6pt]
+  {\normalsize Curso: Estructuras de Datos Avanzadas}
+
+  \vspace{0.7cm}
+
+  {\LARGE\bfseries Motor de Ejecución SQL en Disco y\\Servidor Concurrente}
+
+  \vspace{1.3cm}
+
+  {\large\bfseries DOCENTES}\\[8pt]
+  {\large Marcela Quispe Cruz}\\[5pt]
+  {\large Juan Carlos Gutiérrez Cáceres}
+
+  \vspace{1.1cm}
+
+  {\large\bfseries ALUMNOS}\\[8pt]
+  {\large Diego Villanueva Flores}\\[5pt]
+  {\large Diego Canqui Ecos}
+
+  \vspace{1.1cm}
+
+  {\small \url{https://github.com/Diego-Canqui/Trabajo_Final_SQL}}
+
+  \vfill
+
+  {\normalsize\bfseries Arequipa -- Perú}\\[3pt]
+  {\normalsize\bfseries 2026}
+\end{titlepage}
+
+% ==============================================================================
+% 1. RESUMEN EJECUTIVO
+% ==============================================================================
+\section{Resumen Ejecutivo}
+
+Este informe documenta el diseño, la implementación y la validación de un motor de ejecución SQL persistente en disco, expuesto mediante una arquitectura Cliente--Servidor concurrente sobre TCP. La solución integra de extremo a extremo los componentes desarrollados a lo largo del curso: el motor de almacenamiento paginado con índice Árbol B+ de la Fase 1, el compilador de consultas SQL (analizador léxico, sintáctico LL(1) y semántico) de la Fase 2, y los nuevos módulos de ejecución en disco y comunicación concurrente en red.
+
+El servidor atiende cada conexión entrante en un hilo de trabajo independiente (\texttt{std::thread}), ejecutando un flujo de procesamiento sin estado compartido mutable. El acceso concurrente a los archivos de datos se sincroniza mediante bloqueos compartidos por tabla (\texttt{std::shared\_mutex}) y cursores de lectura independientes por consulta, eliminando condiciones de carrera sobre los descriptores de archivo. Para búsquedas de igualdad exacta sobre llaves primarias enteras, el motor consulta directamente el índice Árbol B+ en disco (páginas de 4 KB y grado mínimo $t = 204$); para el resto de consultas realiza un recorrido secuencial.
+
+La validación experimental comprende baterías de pruebas unitarias y de integración que verifican el almacenamiento, el compilador, el ejecutor multihilo (hasta 160 consultas simultáneas en 8 hilos), el reensamblaje de tramas TCP fragmentadas en bloques de 11 bytes y la estabilidad del servidor ante 5 clientes concurrentes junto con desconexiones abruptas, obteniéndose resultados exactos sin corrupción de datos ni interrupción del servicio.
+
+% ==============================================================================
+% 2. INTRODUCCIÓN Y OBJETIVOS
+% ==============================================================================
+\section{Introducción y Objetivos}
+
+Durante las etapas previas del curso de Estructuras de Datos Avanzadas se construyeron por separado las piezas fundamentales de un sistema gestor de bases de datos relacional: por un lado, la persistencia binaria en disco con páginas ranuradas (\texttt{SlottedPage}), archivos de montón (\texttt{HeapFile}) e indexación mediante Árbol B+; por otro, el compilador de sentencias \texttt{SELECT} capaz de tokenizar, verificar sintaxis LL(1) y producir un Árbol de Sintaxis Abstracta (AST) decorado con tipos y metadatos del catálogo.
+
+El Trabajo Final culmina el proyecto unificando ambas mitades en un servidor real multihilo. Omitiendo la fase de optimización heurística según las especificaciones del curso, el motor interpreta directamente el AST tipado sobre archivos reales en disco con más de 1,000 registros por tabla y retorna resultados tabulados a múltiples clientes remotos conectados simultáneamente.
+
+\subsection{Objetivo general}
+
+Diseñar e implementar en C++17 un Motor de Ejecución SQL capaz de interpretar directamente el AST decorado, acceder de forma segura ante concurrencia (\textit{thread-safe}) a los registros almacenados en disco (mediante recorrido secuencial o índice Árbol B+), evaluar filtros \texttt{WHERE} y proyecciones \texttt{SELECT}, y despachar resultados a múltiples clientes simultáneos sobre TCP.
+
+\subsection{Objetivos específicos}
+
+\begin{itemize}
+  \item Extender la serialización binaria de valores en disco para soportar los cuatro tipos del catálogo (\texttt{INT}, \texttt{VARCHAR}, \texttt{FLOAT} y \texttt{BOOLEAN}).
+  \item Integrar el catálogo del sistema con el almacenamiento en disco y el índice Árbol B+ bajo un adaptador seguro ante hilos con aislamiento de cursores por consulta.
+  \item Implementar un evaluador recursivo en postorden (\textit{stateless}) del AST con operadores relacionales, lógicos, aritméticos y promoción numérica \texttt{INT $\rightarrow$ FLOAT}.
+  \item Aprovechar el índice Árbol B+ en disco para acelerar búsquedas exactas por llave primaria entera.
+  \item Definir un protocolo binario sobre TCP con prefijo de longitud de 4 bytes que soporte lecturas fragmentadas y distinga respuestas exitosas (\texttt{OK}) de errores por etapa (\texttt{ERROR}).
+  \item Construir los ejecutables \texttt{db\_server} (multihilo con aislamiento de fallos) y \texttt{db\_client} (consola interactiva REPL).
+  \item Validar el sistema completo con un dataset poblado de 3 tablas (1,200 registros cada una) y pruebas de carga concurrente.
+\end{itemize}
+
+% ==============================================================================
+% 3. ARQUITECTURA GENERAL DEL SISTEMA
+% ==============================================================================
+\section{Arquitectura General del Sistema}
+
+El sistema sigue una arquitectura Cliente--Servidor concurrente dividida en dos ejecutables independientes: \texttt{db\_server} y \texttt{db\_client}. Al arrancar, el servidor carga el catálogo de metadatos desde \texttt{data/schema.csv}, abre un socket de escucha TCP (en un puerto configurable, por defecto 5432) y despacha un hilo de trabajo (\texttt{std::thread}) por cada cliente aceptado.
+
+Dentro de cada hilo cliente se ejecuta el flujo completo de compilación y ejecución sin estado compartido mutable: recepción de la trama TCP, análisis léxico, análisis sintáctico LL(1) con construcción del AST, validación semántica, acceso sincronizado a disco, evaluación de filtros y proyección de columnas, y envío de la respuesta formateada. La capa de red se desacopla del motor mediante la interfaz abstracta \texttt{IQueryEngine}.
+
+\begin{figure}[H]
+  \centering
+  \includefig{figuras/arquitectura.png}{0.96\textwidth}{Diagrama de arquitectura Cliente--Servidor multihilo.}
+  \caption{Arquitectura integral Cliente--Servidor multihilo, pipeline por hilo de trabajo e integración con almacenamiento en disco y Árbol B+.}
+  \label{fig:arquitectura}
+\end{figure}
+
+\subsection{Organización modular del repositorio}
+
+\begin{table}[H]
+  \centering
+  \caption{Estructura modular del repositorio \texttt{Trabajo\_Final\_SQL}.}
+  \small
+  \begin{tabularx}{\textwidth}{L{3.2cm} L{1.5cm} Y}
+    \toprule
+    \textbf{Carpeta} & \textbf{Fase} & \textbf{Componentes clave y responsabilidad} \\
+    \midrule
+    \texttt{/storage\_engine}   & Fase 1  & \texttt{PageManager}, \texttt{SlottedPage}, \texttt{HeapFile}, \texttt{Tuple}, \texttt{Value}, \texttt{BTree} y \texttt{BTreeNode}. \\
+    \texttt{/lexer}             & Fase 2  & Analizador léxico con seguimiento de línea y columna. \\
+    \texttt{/parser\_ll1}       & Fase 2  & Gramática LL(1), conjuntos \texttt{FIRST}/\texttt{FOLLOW}, tabla predictiva y parser de pila. \\
+    \texttt{/semantic\_analyzer}& Fase 2  & Constructor del AST (\texttt{ASTBuilder}), \texttt{CatalogManager} y analizador semántico. \\
+    \texttt{/execution\_engine} & Final   & \texttt{StorageAdapter}, \texttt{TableScanner}, \texttt{ExpressionEvaluator} y \texttt{QueryExecutor}. \\
+    \texttt{/network}           & Final   & Protocolo binario TCP, servidor concurrente (\texttt{db\_server}) y cliente REPL (\texttt{db\_client}). \\
+    \texttt{/tools}             & Final   & Utilidad \texttt{seed\_data} para poblar las tablas \texttt{.tbl} e índices B+ \texttt{.idx}. \\
+    \texttt{/tests} y \texttt{/scripts} & 1--Final & Suites unitarias de todas las fases y script de concurrencia \texttt{test\_concurrency.sh}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 4. FASE 1: ALMACENAMIENTO Y ÁRBOL B+
+% ==============================================================================
+\section{Capa de Almacenamiento en Disco e Indexación con Árbol B+ (Fase 1)}
+
+La persistencia física descansa íntegramente sobre el motor desarrollado en la Fase 1, diseñado para operar directamente sobre bloques fijos de disco sin depender de librerías externas de bases de datos.
+
+\subsection{Gestión de páginas y almacenamiento de tuplas}
+
+\begin{itemize}
+  \item \textbf{Gestor de páginas (\texttt{PageManager}):} Administra archivos binarios divididos en páginas de tamaño fijo de \textbf{4,096 bytes}. La página 0 almacena los metadatos del archivo (número mágico, tamaño de página, total de páginas, página raíz, altura y número de registros). Al abrir un archivo existente valida su integridad y contabiliza las lecturas y escrituras a disco.
+  \item \textbf{Páginas ranuradas (\texttt{SlottedPage}):} Cada página de datos incluye una cabecera de 8 bytes, un directorio de ranuras de 4 bytes por registro (desplazamiento y longitud) que crece hacia adelante y un área de tuplas que crece desde el final hacia atrás. Las eliminaciones enlazan las regiones liberadas en una lista interna reutilizada mediante \textit{first-fit} en tiempo $O(k)$ sin compactación.
+  \item \textbf{Archivo de registros (\texttt{HeapFile}):} Organiza las páginas de datos de cada tabla asignando un identificador físico \texttt{RowID = (PageID, SlotID)} a cada tupla, permitiendo tanto el acceso directo por identificador como el recorrido secuencial completo.
+\end{itemize}
+
+\subsection{Índice en disco: Árbol B+ (\texttt{BTree} y \texttt{BTreeNode})}
+
+Para acelerar las búsquedas por llave primaria entera, cada tabla mantiene un archivo de índice \texttt{.idx} organizado como un Árbol B+ persistente sobre páginas de 4 KB. Cada nodo ocupa una página completa serializada en formato little-endian con una cabecera fija de \textbf{16 bytes} (indicador de hoja, contador de claves, página propia, puntero a la siguiente hoja y grado mínimo $t$).
+
+El grado mínimo se calcula automáticamente a partir del tamaño de página. Para páginas de 4,096 bytes se obtiene \textbf{$t = 204$}, lo que permite almacenar hasta $2t - 1 = 407$ claves por nodo. Los nodos internos almacenan claves y punteros hacia páginas hijas, mientras que los nodos hoja guardan pares \texttt{(clave, RowID)} y se enlazan secuencialmente entre sí.
+
+\begin{itemize}
+  \item \textbf{Inserción y división:} Al llenarse un nodo, se divide en dos páginas: en nodos hoja la primera clave del nodo derecho se copia al padre, mientras que en nodos internos la clave central se promueve.
+  \item \textbf{Carga masiva (\texttt{bulkLoad}):} Construye el árbol de abajo hacia arriba (\textit{bottom-up}) a partir de claves ordenadas; es el método utilizado al poblar el dataset inicial.
+  \item \textbf{Búsqueda indexada (\texttt{indexScan}):} Desciende desde la raíz aplicando búsqueda binaria en cada nodo hasta la hoja correspondiente, recupera los \texttt{RowID} coincidentes y lee las tuplas directamente desde el \texttt{HeapFile}.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Parámetros técnicos del almacenamiento en disco y del Árbol B+ (Fase 1).}
+  \small
+  \begin{tabularx}{\textwidth}{L{5.5cm} Y}
+    \toprule
+    \textbf{Parámetro / Componente} & \textbf{Especificación} \\
+    \midrule
+    Tamaño de página & 4,096 bytes (4 KB) \\
+    Cabecera de metadatos (página 0) & Número mágico, tamaño de página, conteo de páginas, raíz, altura y registros \\
+    Cabecera de \texttt{SlottedPage} & 8 bytes + directorio de 4 bytes por ranura (\textit{offset} y longitud) \\
+    Cabecera de nodo B+ & 16 bytes (tipo de nodo, conteo de claves, página propia, siguiente hoja y $t$) \\
+    Grado mínimo del Árbol B+ & $t = 204$ (máximo $2t - 1 = 407$ claves por nodo de 4 KB) \\
+    Construcción y consulta de índice & Carga masiva (\texttt{bulkLoad}) al poblar; búsqueda directa (\texttt{indexScan}) en ejecución \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 5. FASE 2: COMPILADOR SQL
+% ==============================================================================
+\section{Compilador de Consultas SQL (Fase 2)}
+
+Antes de acceder al disco, toda sentencia SQL recibida por el servidor atraviesa el compilador desarrollado en la Fase 2, asegurando que el motor de ejecución reciba únicamente consultas válidas y tipadas.
+
+\begin{itemize}
+  \item \textbf{Analizador Léxico:} Convierte la consulta en una secuencia de tokens anotados con línea y columna. Reconoce palabras reservadas sin distinguir mayúsculas (\texttt{SELECT}, \texttt{FROM}, \texttt{WHERE}, \texttt{AND}, \texttt{OR}), identificadores, literales numéricos y de texto, operadores relacionales (\texttt{=}, \texttt{<>}, \texttt{!=}, \texttt{<}, \texttt{>}, \texttt{<=}, \texttt{>=}) y aritméticos (\texttt{+}, \texttt{-}, \texttt{*}, \texttt{/}), reportando errores léxicos con su posición exacta.
+  \item \textbf{Analizador Sintáctico LL(1):} A partir de una gramática libre de recursión izquierda y factorizada, calcula los conjuntos \texttt{FIRST} y \texttt{FOLLOW}, construye la tabla predictiva LL(1) y valida la estructura de la sentencia mediante un autómata de pila.
+  \item \textbf{Construcción del AST y Análisis Semántico:} Mediante traducción dirigida por sintaxis se genera el AST compuesto por los nodos de consulta, columna, literal y expresión binaria. Luego, el analizador semántico valida el árbol contra el catálogo (\texttt{data/schema.csv}): comprueba la existencia de tablas y columnas, expande \texttt{SELECT *} con las posiciones ordinales reales, rechaza columnas repetidas en la proyección, verifica que la condición \texttt{WHERE} evalúe a booleano y anota las promociones numéricas \texttt{INT $\rightarrow$ FLOAT}.
+\end{itemize}
+
+% ==============================================================================
+% 6. INTEGRACIÓN DISCO–CATÁLOGO Y SINCRONIZACIÓN
+% ==============================================================================
+\section{Integración Disco--Catálogo y Estrategia de Sincronización}
+
+\subsection{Serialización de tipos de datos en disco}
+
+Para cubrir los cuatro tipos definidos en el catálogo, se amplió la clase \texttt{Value} conservando compatibilidad con \texttt{INT} y \texttt{VARCHAR} de la Fase 1 y agregando \texttt{FLOAT} y \texttt{BOOLEAN} en formato little-endian:
+
+\begin{table}[H]
+  \centering
+  \caption{Esquema de serialización binaria de \texttt{Value} en disco.}
+  \small
+  \begin{tabularx}{\textwidth}{L{3.0cm} L{2.2cm} Y}
+    \toprule
+    \textbf{Tipo SQL} & \textbf{Tag binario} & \textbf{Formato y tamaño en disco} \\
+    \midrule
+    \texttt{INT} & \texttt{0} & 7 bytes: \texttt{[tag:1][len=4:2][int32:4]} (little-endian) \\
+    \texttt{VARCHAR} & \texttt{1} & $3 + N$ bytes: \texttt{[tag:1][len=N:2][bytes UTF-8/ASCII:N]} \\
+    \texttt{FLOAT} (\texttt{double}) & \texttt{2} & 11 bytes: \texttt{[tag:1][len=8:2][IEEE 754 double:8]} (little-endian) \\
+    \texttt{BOOLEAN} & \texttt{3} & 4 bytes: \texttt{[tag:1][len=1:2][0x00 o 0x01:1]} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Control de concurrencia y aislamiento de cursores}
+
+Como las consultas soportadas son de solo lectura (\texttt{SELECT}), se evitó un cerrojo exclusivo global que bloqueara a los clientes entre sí. El adaptador de almacenamiento (\texttt{StorageAdapter}) aplica una estrategia en dos niveles:
+
+\begin{itemize}
+  \item \textbf{Sincronización por tabla (\texttt{std::shared\_mutex}):} Cada tabla física cuenta con su propio cerrojo lector--escritor. Toda consulta adquiere un bloqueo compartido (\texttt{std::shared\_lock}), permitiendo que múltiples clientes lean la misma tabla en paralelo sin bloqueo mutuo y dejando lista la base para bloqueos exclusivos en futuras operaciones de escritura.
+  \item \textbf{Aislamiento de cursores (\texttt{TableScanner}):} Cada escaneo secuencial o búsqueda indexada crea su propia instancia de \texttt{PageManager}, \texttt{HeapFile} y cursor de lectura dentro del hilo de la consulta. Al no compartir descriptores ni punteros de archivo (\texttt{seekg}/\texttt{read}), se eliminan las condiciones de carrera y la corrupción de búferes.
+\end{itemize}
+
+\notebox{Decisión de diseño}{Combinar \texttt{std::shared\_lock} por tabla con una instancia independiente de \texttt{PageManager} por escaneo garantiza paralelismo real entre lectores concurrentes y evita tanto \textit{data races} sobre el puntero de archivo como \textit{deadlocks} entre sesiones.}
+
+\subsection{Selección entre acceso indexado (Árbol B+) y recorrido secuencial}
+
+Antes de recorrer toda la tabla, el ejecutor inspecciona el predicado \texttt{WHERE}. Si corresponde a una igualdad exacta (\texttt{=}) entre la columna clave primaria entera y un literal entero, consulta directamente el archivo de índice \texttt{.idx} mediante el Árbol B+. En cualquier otro caso (o si no existe índice), ejecuta un recorrido secuencial página por página (\texttt{SeqScan}).
+
+\begin{table}[H]
+  \centering
+  \caption{Rutas de acceso a disco implementadas en \texttt{QueryExecutor}.}
+  \small
+  \begin{tabularx}{\textwidth}{L{3.4cm} L{5.4cm} Y}
+    \toprule
+    \textbf{Ruta de acceso} & \textbf{Condición de activación} & \textbf{Mecanismo interno} \\
+    \midrule
+    \texttt{IndexScan} (Árbol B+) & \texttt{WHERE <pk\_int> = <literal\_int>} y existe \texttt{.idx} & \texttt{BTree::indexScan()} $\rightarrow$ \texttt{RowID} $\rightarrow$ \texttt{HeapFile} \\
+    \texttt{SeqScan} (Secuencial) & Sin \texttt{WHERE}, rangos, operadores lógicos o columnas no PK & \texttt{TableScanner} $\rightarrow$ \texttt{HeapFile::Scan} página a página \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 7. MOTOR DE EJECUCIÓN Y EVALUADOR DIRECTO DEL AST
+% ==============================================================================
+\section{Motor de Ejecución y Evaluador Directo del AST}
+
+\subsection{Evaluación recursiva en postorden (\texttt{ExpressionEvaluator})}
+
+El evaluador de expresiones es completamente sin estado compartido (\textit{stateless}), por lo que múltiples hilos pueden invocarlo en paralelo sin sincronización adicional. Recorre el subárbol \texttt{WHERE} en postorden evaluando referencias a columnas (acceso en $O(1)$ mediante la posición ordinal de la tupla), literales y operaciones binarias.
+
+\begin{table}[H]
+  \centering
+  \caption{Capacidades del evaluador directo del AST (\texttt{ExpressionEvaluator}).}
+  \small
+  \begin{tabularx}{\textwidth}{L{3.1cm} L{3.6cm} Y}
+    \toprule
+    \textbf{Categoría} & \textbf{Operadores soportados} & \textbf{Comportamiento en ejecución} \\
+    \midrule
+    Relacionales & \texttt{=}, \texttt{<>}, \texttt{!=}, \texttt{<}, \texttt{>}, \texttt{<=}, \texttt{>=} & Comparación sobre \texttt{INT}, \texttt{FLOAT}, \texttt{VARCHAR} y \texttt{BOOLEAN}. \\
+    Lógicos & \texttt{AND}, \texttt{OR} & Evaluación con cortocircuito (\textit{short-circuit}) sobre operandos booleanos. \\
+    Aritméticos & \texttt{+}, \texttt{-}, \texttt{*}, \texttt{/} & Evaluación entera o flotante con verificación explícita de división por cero. \\
+    Promoción numérica & \texttt{INT $\rightarrow$ FLOAT} & Conversión implícita a \texttt{double} cuando se combinan operandos \texttt{INT} y \texttt{FLOAT}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Orquestación y proyección (\texttt{QueryExecutor})}
+
+\texttt{QueryExecutor} coordina el flujo completo para cada consulta: ejecuta el compilador, selecciona entre \texttt{IndexScan} y \texttt{SeqScan}, filtra las tuplas con el evaluador de expresiones, proyecta únicamente las columnas solicitadas (o todas las columnas expandidas en \texttt{SELECT *}) y mide el tiempo total de respuesta en milisegundos con un reloj monotónico de alta precisión.
+
+% ==============================================================================
+% 8. CAPA DE RED CONCURRENTE Y PROTOCOLO TCP
+% ==============================================================================
+\section{Capa de Red Concurrente y Protocolo de Comunicación TCP}
+
+\subsection{Servidor concurrente (\texttt{TCPServer} y \texttt{db\_server})}
+
+El servidor acepta los argumentos \texttt{-{}-port <puerto>} (por defecto 5432), \texttt{-{}-schema <ruta>} (por defecto \texttt{data/schema.csv}) y \texttt{-{}-quiet}. Abre el socket TCP con reutilización de dirección (\texttt{SO\_REUSEADDR}) y asigna un hilo independiente a cada cliente conectado.
+
+\begin{itemize}
+  \item \textbf{Aislamiento de fallos por sesión:} Cada hilo atiende a su cliente dentro de bloques \texttt{try/catch}, evitando que un error SQL, una excepción interna o un cierre inesperado afecte al servidor o a los demás clientes.
+  \item \textbf{Protección contra desconexiones abruptas:} En Linux se ignora explícitamente la señal \texttt{SIGPIPE}, de modo que el cierre forzado (\texttt{Ctrl+C} o \texttt{kill -9}) de un cliente no termine al proceso servidor al intentar responder sobre un socket cerrado.
+  \item \textbf{Liberación de recursos:} Cuando un cliente se desconecta, se cierra su socket y el servidor recolecta y libera periódicamente los hilos finalizados (\texttt{join}). Ante \texttt{SIGINT} o \texttt{SIGTERM}, el servidor realiza un apagado ordenado esperando a que culminen las sesiones activas.
+\end{itemize}
+
+\subsection{Protocolo binario con framing de longitud}
+
+Dado que TCP transmite un flujo continuo de bytes sin delimitadores de mensaje, el protocolo antepone a cada trama un \textbf{prefijo de longitud de 4 bytes} (\texttt{uint32\_t} en orden de red mediante \texttt{htonl}/\texttt{ntohl}). Las funciones \texttt{sendAll()} y \texttt{recvAll()} leen y escriben en bucle hasta completar la longitud exacta, garantizando el reensamblaje ante paquetes fragmentados.
+
+\begin{table}[H]
+  \centering
+  \caption{Especificación binaria byte a byte del protocolo TCP.}
+  \small
+  \begin{tabularx}{\textwidth}{L{3.8cm} L{2.2cm} Y}
+    \toprule
+    \textbf{Campo} & \textbf{Tamaño} & \textbf{Codificación y descripción} \\
+    \midrule
+    \texttt{frame\_len} & 4 bytes & \texttt{uint32\_t} big-endian (\texttt{htonl}). Longitud total del payload. \\
+    \texttt{msg\_type} & 1 byte & \texttt{0x01} para consulta (\texttt{QueryRequest}); \texttt{0x02} para respuesta (\texttt{QueryResponse}). \\
+    \texttt{sql\_len} + \texttt{sql} (en \texttt{0x01}) & $4 + N$ bytes & Longitud \texttt{uint32\_t} (\texttt{htonl}) seguida de la sentencia SQL en texto. \\
+    \texttt{okFlag} (en \texttt{0x02}) & 1 byte & \texttt{1} = consulta exitosa (\texttt{OK}); \texttt{0} = error (\texttt{ERROR}). \\
+    \texttt{elapsedMs} (en \texttt{0x02}) & 8 bytes & \texttt{double} IEEE 754 en big-endian con el tiempo de ejecución en ms. \\
+    Cuerpo \texttt{OK} (\texttt{okFlag = 1}) & Variable & Cantidad de columnas (4 B), nombres ($4+\text{len}$), cantidad de filas (4 B) y celdas ($4+\text{len}$). \\
+    Cuerpo \texttt{ERROR} (\texttt{okFlag = 0}) & Variable & Etapa del error (\texttt{LEXER}, \texttt{PARSER}, \texttt{SEMANTIC} o \texttt{EXECUTION}) y mensaje descriptivo. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Cliente interactivo REPL (\texttt{TCPClient} y \texttt{db\_client})}
+
+El cliente se conecta indicando dirección IP y puerto (\texttt{./build/db\_client 127.0.0.1 5432}). Permite redactar consultas multilínea terminadas en \texttt{;}, salir con \texttt{exit}, \texttt{quit} o \texttt{\textbackslash q}, o ejecutar una sentencia puntual mediante \texttt{-{}-exec \textquotedbl{}<sql>\textquotedbl{}}. Renderiza los resultados en tablas ASCII alineadas con el total de filas recuperadas y el tiempo individual en milisegundos.
+
+% ==============================================================================
+% 9. DATASET, PRUEBAS Y EVIDENCIAS
+% ==============================================================================
+\section{Dataset, Pruebas y Evidencias de Ejecución Concurrente}
+
+\subsection{Población del dataset en disco (\texttt{seed\_data})}
+
+La herramienta \texttt{seed\_data} genera de forma determinista tres tablas en \texttt{data/} con \textbf{1,200 registros cada una} (superando el mínimo exigido de 1,000), junto con sus tres archivos de índice B+ (\texttt{.idx}) construidos mediante carga masiva:
+
+\begin{table}[H]
+  \centering
+  \caption{Esquema de las tres tablas pobladas con 1,200 registros cada una (\texttt{data/schema.csv}).}
+  \small
+  \begin{tabularx}{\textwidth}{L{2.5cm} L{3.9cm} Y}
+    \toprule
+    \textbf{Tabla} & \textbf{Archivos en disco} & \textbf{Columnas y tipos (PK en negrita)} \\
+    \midrule
+    \texttt{empleados}     & \texttt{empleados.tbl}, \texttt{empleados.idx}         & \textbf{\texttt{id} (PK, INT)}, \texttt{nombre} (VARCHAR), \texttt{edad} (INT), \texttt{salario} (FLOAT), \texttt{activo} (BOOLEAN), \texttt{departamento\_id} (INT). \\
+    \texttt{departamentos} & \texttt{departamentos.tbl}, \texttt{departamentos.idx} & \textbf{\texttt{id} (PK, INT)}, \texttt{nombre} (VARCHAR), \texttt{presupuesto} (FLOAT), \texttt{activo} (BOOLEAN). \\
+    \texttt{proyectos}     & \texttt{proyectos.tbl}, \texttt{proyectos.idx}         & \textbf{\texttt{codigo} (PK, INT)}, \texttt{titulo} (VARCHAR), \texttt{horas\_estimadas} (INT), \texttt{costo} (FLOAT), \texttt{finalizado} (BOOLEAN). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Resultados de las suites automatizadas}
+
+\begin{table}[H]
+  \centering
+  \caption{Resumen de verificación automatizada ejecutada mediante \texttt{make test} y \texttt{test\_concurrency.sh}.}
+  \small
+  \begin{tabularx}{\textwidth}{L{3.1cm} Y L{2.4cm}}
+    \toprule
+    \textbf{Suite / Script} & \textbf{Cobertura verificada} & \textbf{Resultado} \\
+    \midrule
+    \texttt{tests\_phase1} & \texttt{Value}, \texttt{Tuple}, \texttt{SlottedPage}, \texttt{PageManager}, \texttt{HeapFile}, nodos e invariantes del Árbol B+. & 100\% aprobadas \\
+    Fase 2 (\texttt{test\_*}) & Lexer, gramática, parser LL(1), catálogo y analizador semántico (expansión \texttt{*}, tipos y coerción). & 100\% aprobadas \\
+    \texttt{test\_execution} & Tipos \texttt{FLOAT}/\texttt{BOOLEAN}, \texttt{SeqScan}, \texttt{IndexScan} B+, operadores, promoción \texttt{INT $\rightarrow$ FLOAT}, 0 filas, errores y \textbf{8 hilos $\times$ 20 consultas (160 ejecuciones)}. & 25/25 aprobadas \\
+    \texttt{test\_network} & Serialización \texttt{OK}/\texttt{ERROR}, reensamblaje de \textbf{1,500 filas fragmentadas en bloques de 11 B}, \textbf{8 clientes $\times$ 25 consultas (200 ejecuciones)} y cliente corrupto. & 15/15 aprobadas \\
+    \texttt{test\_concurrency.sh} & \textbf{5 clientes \texttt{db\_client} simultáneos} (40 consultas c/u: \texttt{SELECT *}, 0 filas y errores) + \textbf{1 cliente terminado con \texttt{kill -9}}. & Éxito (0 fallos) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Evidencias de validación en vivo}
+
+A continuación se documentan los cinco escenarios de validación requeridos sobre las tablas pobladas desde instancias reales de \texttt{db\_client} conectadas a \texttt{db\_server}.
+
+\subsubsection{Proyección completa y parcial}
+
+\begin{lstlisting}
+SELECT * FROM empleados WHERE id <= 5;
+SELECT nombre, salario FROM empleados WHERE id <= 5;
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \includefig{figuras/evidencia1_proyeccion.png}{0.95\textwidth}{Capturar ambas tablas completas (SELECT * y SELECT nombre, salario) con conteo de filas y tiempo.}
+  \caption{Ejecución en \texttt{db\_client} de proyección completa (\texttt{SELECT *}) y proyección parcial de columnas con conteo de filas y tiempo.}
+\end{figure}
+
+\subsubsection{Filtros simples, compuestos, promoción numérica e IndexScan B+}
+
+\begin{lstlisting}
+SELECT id, nombre, salario FROM empleados WHERE id = 500;
+SELECT nombre, edad, salario FROM empleados WHERE edad < 25 AND salario > 7600;
+SELECT id, nombre, salario FROM empleados WHERE departamento_id <> 3 AND salario > 7500.0 + 400;
+\end{lstlisting}
+
+La primera consulta activa la ruta rápida del Árbol B+ (\texttt{indexScan}) por igualdad exacta sobre la llave primaria \texttt{id}; la segunda combina \texttt{AND} y operadores relacionales sobre \texttt{INT} y \texttt{FLOAT}; la tercera ejercita \texttt{<>}, aritmética en \texttt{WHERE} y promoción implícita \texttt{INT $\rightarrow$ FLOAT} (\texttt{7500.0 + 400}).
+
+\begin{figure}[H]
+  \centering
+  \includefig{figuras/evidencia2_filtros.png}{0.95\textwidth}{Capturar las tres consultas anteriores ejecutadas sin errores con sus tablas de resultados.}
+  \caption{Filtros simples y compuestos con operadores relacionales, lógicos, promoción \texttt{INT $\rightarrow$ FLOAT} y acceso por índice B+.}
+\end{figure}
+
+\subsubsection{Consultas válidas sin coincidencias (0 filas)}
+
+\begin{lstlisting}
+SELECT id, nombre FROM empleados WHERE id = 999999;
+SELECT id, nombre FROM empleados WHERE edad > 200;
+SELECT id, nombre FROM empleados WHERE id = 1;
+\end{lstlisting}
+
+Las dos primeras consultas retornan un resultado válido (\texttt{OK}) con encabezados intactos y \texttt{(0 filas)}, mientras que la tercera confirma que la sesión TCP permanece activa y operativa.
+
+\begin{figure}[H]
+  \centering
+  \includefig{figuras/evidencia3_cero_filas.png}{0.90\textwidth}{Capturar respuestas con (0 filas) seguidas de una consulta exitosa en la misma sesión.}
+  \caption{Consultas válidas con 0 coincidencias resueltas limpiamente sin error ni desconexión.}
+\end{figure}
+
+\subsubsection{Consultas concurrentes sobre la misma tabla}
+
+\begin{lstlisting}
+-- Ejecutado simultáneamente desde 3 a 5 terminales db_client:
+SELECT id, nombre, salario FROM empleados WHERE salario > 7950;
+SELECT id, nombre, edad FROM empleados WHERE id = 250;
+SELECT id, nombre, salario FROM empleados WHERE edad = 20 AND salario > 7000;
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \includefig{figuras/evidencia4_concurrencia.png}{0.96\textwidth}{Capturar mosaico en Kitty con db\_server y 3--5 terminales db\_client respondiendo simultáneamente.}
+  \caption{Ejecución concurrente desde múltiples terminales \texttt{db\_client} consultando simultáneamente la tabla \texttt{empleados} junto al log de \texttt{db\_server}.}
+\end{figure}
+
+\subsubsection{Aislamiento de errores y desconexión abrupta (\texttt{Ctrl+C})}
+
+\begin{lstlisting}
+SELECT @ FROM empleados;                     -- [ERROR - LEXER]
+SELECT FROM empleados;                       -- [ERROR - PARSER]
+SELECT columna_inexistente FROM empleados;   -- [ERROR - SEMANTIC]
+\end{lstlisting}
+
+Tras enviar consultas inválidas de las tres etapas y finalizar abruptamente uno de los clientes con \texttt{Ctrl+C}, el servidor registra la desconexión, libera el hilo de esa sesión y continúa respondiendo normalmente a los clientes restantes.
+
+\begin{figure}[H]
+  \centering
+  \includefig{figuras/evidencia5_errores_ctrlc.png}{0.96\textwidth}{Capturar los 3 errores (LEXER/PARSER/SEMANTIC), el Ctrl+C en un cliente y otro cliente respondiendo normal.}
+  \caption{Manejo aislado de errores léxicos, sintácticos y semánticos, más desconexión forzada (\texttt{Ctrl+C}) sin afectar al resto de clientes.}
+\end{figure}
+
+% ==============================================================================
+% 10. COMPILACIÓN Y REPRODUCIBILIDAD
+% ==============================================================================
+\section{Compilación y Ejecución Reproducible}
+
+El proyecto se encuentra disponible en \url{https://github.com/Diego-Canqui/Trabajo_Final_SQL} y se compila desde cero con \texttt{g++} (C++17 y \texttt{-pthread}) mediante \texttt{Makefile} o \texttt{CMakeLists.txt} en sistemas Linux:
+
+\begin{table}[H]
+  \centering
+  \caption{Comandos de compilación, población de datos, ejecución y verificación.}
+  \small
+  \begin{tabularx}{\textwidth}{L{1.0cm} L{5.4cm} Y}
+    \toprule
+    \textbf{Paso} & \textbf{Comando} & \textbf{Propósito} \\
+    \midrule
+    1 & \texttt{make} & Compila las librerías estáticas y todos los ejecutables en \texttt{build/}. \\
+    2 & \texttt{./build/seed\_data} & Genera \texttt{empleados}, \texttt{departamentos} y \texttt{proyectos} (1,200 filas + \texttt{.idx} c/u) en \texttt{data/}. \\
+    3 & \texttt{./build/db\_server -{}-port 5432} & Inicia el servidor TCP concurrente cargando \texttt{data/schema.csv}. \\
+    4 & \texttt{./build/db\_client 127.0.0.1 5432} & Abre una o varias consolas interactivas REPL conectadas al servidor. \\
+    5 & \texttt{make test} & Ejecuta todas las suites automatizadas de Fase 1, Fase 2, ejecución y red. \\
+    6 & \texttt{bash scripts/test\_concurrency.sh} & Valida 5 clientes simultáneos y 1 desconexión abrupta (\texttt{kill -9}). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 11. CONCLUSIONES
+% ==============================================================================
+\section{Conclusiones}
+
+\begin{itemize}
+  \item Se consolidó la integración completa del motor de almacenamiento e índice Árbol B+ (Fase 1) con el compilador SQL LL(1) y analizador semántico (Fase 2) dentro de un servidor TCP concurrente funcional en C++17.
+  \item La combinación de \texttt{std::shared\_mutex} por tabla con cursores físicos independientes (\texttt{TableScanner} / \texttt{PageManager}) elimina condiciones de carrera sobre disco y permite lecturas concurrentes sin bloqueos innecesarios entre sesiones.
+  \item El aprovechamiento del Árbol B+ en disco ($t = 204$, \texttt{bulkLoad}, \texttt{indexScan}) evita recorridos secuenciales completos en búsquedas exactas por llave primaria entera.
+  \item El protocolo binario basado en prefijo de longitud de 4 bytes y funciones \texttt{sendAll()}/\texttt{recvAll()} resuelve de manera robusta la fragmentación de tramas TCP, validado empíricamente con bloques de 11 bytes sobre respuestas de 1,500 filas.
+  \item El modelo de aislamiento por hilo (\texttt{try/catch}, \texttt{SIGPIPE} ignorado y liberación ordenada de hilos) demostró estabilidad total frente a errores SQL de todas las etapas y cierres abruptos de clientes.
+\end{itemize}
+
+\end{document}

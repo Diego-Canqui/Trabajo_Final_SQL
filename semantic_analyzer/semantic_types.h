@@ -82,8 +82,10 @@ struct TableMetadata {
 // Categorías de errores y advertencias semánticas
 enum class SemanticErrorType {
     TABLE_NOT_FOUND,
+    TABLE_ALREADY_EXISTS,
     COLUMN_NOT_FOUND,
     DUPLICATE_COLUMN,
+    COLUMN_COUNT_MISMATCH,
     TYPE_MISMATCH,
     INVALID_LOGICAL_OPERAND,
     INVALID_ARITHMETIC_OPERAND,
@@ -93,8 +95,10 @@ enum class SemanticErrorType {
 inline std::string semanticErrorTypeToString(SemanticErrorType type) {
     switch (type) {
         case SemanticErrorType::TABLE_NOT_FOUND:            return "TABLE_NOT_FOUND";
+        case SemanticErrorType::TABLE_ALREADY_EXISTS:       return "TABLE_ALREADY_EXISTS";
         case SemanticErrorType::COLUMN_NOT_FOUND:           return "COLUMN_NOT_FOUND";
         case SemanticErrorType::DUPLICATE_COLUMN:           return "DUPLICATE_COLUMN";
+        case SemanticErrorType::COLUMN_COUNT_MISMATCH:      return "COLUMN_COUNT_MISMATCH";
         case SemanticErrorType::TYPE_MISMATCH:              return "TYPE_MISMATCH";
         case SemanticErrorType::INVALID_LOGICAL_OPERAND:    return "INVALID_LOGICAL_OPERAND";
         case SemanticErrorType::INVALID_ARITHMETIC_OPERAND: return "INVALID_ARITHMETIC_OPERAND";

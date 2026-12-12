@@ -14,6 +14,11 @@ struct ASTBuildResult {
     bool success = false;
     parser_ll1::ParseResult parseResult;
     std::unique_ptr<SelectStmtNode> ast;
+    std::unique_ptr<ASTNode> statement;
+
+    ASTNode* rootNode() const {
+        return ast ? static_cast<ASTNode*>(ast.get()) : statement.get();
+    }
 };
 
 // Constructor del AST mediante Traducción Dirigida por la Sintaxis (SDT)
@@ -34,6 +39,7 @@ private:
         explicit SDTTranslator(const std::vector<Token>& tokens)
             : tokens_(tokens), pos_(0) {}
 
+        std::unique_ptr<ASTNode> parseStatement();
         std::unique_ptr<SelectStmtNode> parseConsulta();
 
     private:
@@ -42,6 +48,18 @@ private:
 
         const Token& current() const;
         const Token& consume(TokenType expected);
+
+        std::unique_ptr<InsertStmtNode> parseInsert();
+        std::unique_ptr<ASTNode> parseCreate();
+        std::unique_ptr<UseDatabaseStmtNode> parseUse();
+        std::unique_ptr<ASTNode> parseShow();
+
+        void parseInsertCols(InsertStmtNode& stmt);
+        void parseListaVal(InsertStmtNode& stmt);
+        std::unique_ptr<LiteralNode> parseLiteralVal();
+        void parseListaColDef(CreateTableStmtNode& stmt);
+        ColumnDefSpec parseColDef();
+        DataType parseTipoDato();
 
         void parseColumna(SelectStmtNode& stmt);
         void parseIdList(SelectStmtNode& stmt);

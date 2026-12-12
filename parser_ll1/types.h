@@ -26,7 +26,20 @@ enum class NonTerminal {
     EXPR_NUM_P,
     TERM,
     TERM_P,
-    FACTOR
+    FACTOR,
+    INSERT_COLS,
+    LISTA_VAL,
+    LISTA_VAL_P,
+    LITERAL_VAL,
+    NUM_LIT,
+    CREATE_TARGET,
+    LISTA_COL_DEF,
+    LISTA_COL_DEF_P,
+    COL_DEF,
+    TIPO_DATO,
+    VARCHAR_LEN,
+    COL_PK,
+    SHOW_TARGET
 };
 
 inline std::string nonTerminalToString(NonTerminal nt) {
@@ -45,9 +58,22 @@ inline std::string nonTerminalToString(NonTerminal nt) {
         case NonTerminal::OP_COMP:     return "OP_COMP";
         case NonTerminal::EXPR_NUM:    return "EXPR_NUM";
         case NonTerminal::EXPR_NUM_P:  return "EXPR_NUM'";
-        case NonTerminal::TERM:        return "TERM";
-        case NonTerminal::TERM_P:      return "TERM'";
-        case NonTerminal::FACTOR:      return "FACTOR";
+        case NonTerminal::TERM:           return "TERM";
+        case NonTerminal::TERM_P:         return "TERM'";
+        case NonTerminal::FACTOR:         return "FACTOR";
+        case NonTerminal::INSERT_COLS:    return "INSERT_COLS";
+        case NonTerminal::LISTA_VAL:      return "LISTA_VAL";
+        case NonTerminal::LISTA_VAL_P:    return "LISTA_VAL'";
+        case NonTerminal::LITERAL_VAL:    return "LITERAL_VAL";
+        case NonTerminal::NUM_LIT:        return "NUM_LIT";
+        case NonTerminal::CREATE_TARGET:  return "CREATE_TARGET";
+        case NonTerminal::LISTA_COL_DEF:  return "LISTA_COL_DEF";
+        case NonTerminal::LISTA_COL_DEF_P:return "LISTA_COL_DEF'";
+        case NonTerminal::COL_DEF:        return "COL_DEF";
+        case NonTerminal::TIPO_DATO:      return "TIPO_DATO";
+        case NonTerminal::VARCHAR_LEN:    return "VARCHAR_LEN";
+        case NonTerminal::COL_PK:         return "COL_PK";
+        case NonTerminal::SHOW_TARGET:    return "SHOW_TARGET";
     }
     return "UNKNOWN_NT";
 }

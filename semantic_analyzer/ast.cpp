@@ -80,4 +80,52 @@ void SelectStmtNode::print(std::ostream& os, int indent) const {
     }
 }
 
+void InsertStmtNode::print(std::ostream& os, int indent) const {
+    os << makeIndent(indent) << "InsertStmtNode @(" << line << ":" << column << ")\n";
+    os << makeIndent(indent + 1) << "INTO Table('" << tableName << "')"
+       << " @(" << tableLine << ":" << tableColumn << ")\n";
+    if (!targetColumns.empty()) {
+        os << makeIndent(indent + 1) << "Columns:";
+        for (const auto& c : targetColumns) {
+            os << " " << c;
+        }
+        os << "\n";
+    }
+    os << makeIndent(indent + 1) << "VALUES:\n";
+    for (const auto& val : values) {
+        if (val) {
+            val->print(os, indent + 2);
+        }
+    }
+}
+
+void CreateTableStmtNode::print(std::ostream& os, int indent) const {
+    os << makeIndent(indent) << "CreateTableStmtNode @(" << line << ":" << column << ")\n";
+    os << makeIndent(indent + 1) << "TABLE '" << tableName << "'"
+       << " @(" << tableLine << ":" << tableColumn << ")\n";
+    for (const auto& col : columns) {
+        os << makeIndent(indent + 2) << col.name << " : "
+           << dataTypeToString(col.type)
+           << (col.isPrimaryKey ? " PRIMARY KEY" : "") << "\n";
+    }
+}
+
+void CreateDatabaseStmtNode::print(std::ostream& os, int indent) const {
+    os << makeIndent(indent) << "CreateDatabaseStmtNode('" << dbName << "')"
+       << " @(" << line << ":" << column << ")\n";
+}
+
+void UseDatabaseStmtNode::print(std::ostream& os, int indent) const {
+    os << makeIndent(indent) << "UseDatabaseStmtNode('" << dbName << "')"
+       << " @(" << line << ":" << column << ")\n";
+}
+
+void ShowTablesStmtNode::print(std::ostream& os, int indent) const {
+    os << makeIndent(indent) << "ShowTablesStmtNode @(" << line << ":" << column << ")\n";
+}
+
+void ShowDatabasesStmtNode::print(std::ostream& os, int indent) const {
+    os << makeIndent(indent) << "ShowDatabasesStmtNode @(" << line << ":" << column << ")\n";
+}
+
 } // namespace semantic

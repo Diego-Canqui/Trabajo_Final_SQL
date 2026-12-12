@@ -352,6 +352,133 @@ void testMultithreadedSafety(const engine::QueryExecutor& exec, int totalRows) {
           "fallos=" + std::to_string(failures.load()));
 }
 
+void testDDL_DML_PersistenceAndConcurrency(const std::string& schemaPath) {
+    std::cout << "\n[Suite] DDL, DML, Persistencia en Disco, PK Unica y Concurrencia Escritura/Lectura\n";
+
+    {
+        engine::QueryExecutor exec(schemaPath);
+
+        // 1. SHOW TABLES en base default
+        auto rShowDef = exec.executeSQL("SHOW TABLES;");
+        check(rShowDef.ok && rShowDef.rows.size() == 3,
+              "SHOW TABLES en base default lista 3 tablas");
+
+        // 2. CREATE DATABASE + SHOW DATABASES + USE
+        auto rCdb = exec.executeSQL("CREATE DATABASE tienda;");
+        check(rCdb.ok && rCdb.rows.size() == 1,
+              "CREATE DATABASE tienda exitoso");
+
+        auto rCdbDup = exec.executeSQL("CREATE DATABASE tienda;");
+        check(!rCdbDup.ok && rCdbDup.errorStage == "SEMANTIC",
+              "CREATE DATABASE duplicado rechazado");
+
+        auto rShowDbs = exec.executeSQL("SHOW DATABASES;");
+        check(rShowDbs.ok && rShowDbs.rows.size() == 2,
+              "SHOW DATABASES lista default y tienda");
+
+        auto rUse = exec.executeSQL("USE tienda;");
+        check(rUse.ok && exec.activeDatabaseName() == "tienda",
+              "USE tienda cambia base de datos activa");
+
+        auto rShowEmpty = exec.executeSQL("SHOW TABLES;");
+        check(rShowEmpty.ok && rShowEmpty.rows.empty(),
+              "SHOW TABLES en BD nueva devuelve 0 tablas");
+
+        // 3. CREATE TABLE con PK INT (crea .tbl + .idx con raiz B+ vacia)
+        auto rCt = exec.executeSQL(
+            "CREATE TABLE productos (id INT PRIMARY KEY, nombre VARCHAR(50), precio FLOAT, disponible BOOL);");
+        check(rCt.ok && rCt.rows.size() == 1 && rCt.rows[0][4] == "SI (.idx)",
+              "CREATE TABLE productos crea tabla e indice B+");
+
+        // 4. INSERT posicional y con columnas nombradas + coercion INT -> FLOAT
+        auto rIns1 = exec.executeSQL(
+            "INSERT INTO productos VALUES (1, 'Teclado', 149.90, true);");
+        check(rIns1.ok && rIns1.rows.size() == 1 && rIns1.rows[0][5] == "1",
+              "INSERT posicional inserta tupla e indexa PK=1");
+
+        auto rIns2 = exec.executeSQL(
+            "INSERT INTO productos (nombre, id, disponible, precio) VALUES ('Mouse', 2, false, 75);");
+        check(rIns2.ok && rIns2.rows.size() == 1 && rIns2.rows[0][5] == "2",
+              "INSERT con columnas reordenadas y coercion INT->FLOAT funciona");
+
+        // 5. Rechazo de clave primaria duplicada
+        auto rDupPk = exec.executeSQL(
+            "INSERT INTO productos VALUES (1, 'Duplicado', 10.0, true);");
+        check(!rDupPk.ok && rDupPk.errorStage == "EXECUTION" &&
+                  rDupPk.errorMessage.find("duplicada") != std::string::npos,
+              "INSERT con PK duplicada es rechazado consultando el BTree");
+
+        // 6. SELECT con IndexScan y WHERE booleano
+        auto rSelPk = exec.executeSQL("SELECT nombre, precio FROM productos WHERE id = 2;");
+        check(rSelPk.ok && rSelPk.rows.size() == 1 && rSelPk.rows[0][0] == "Mouse",
+              "SELECT por PK recién insertada funciona via BTree IndexScan");
+
+        auto rSelBool = exec.executeSQL("SELECT id, nombre FROM productos WHERE disponible = true;");
+        check(rSelBool.ok && rSelBool.rows.size() == 1 && rSelBool.rows[0][1] == "Teclado",
+              "SELECT con literal booleano WHERE disponible = true funciona");
+
+        // 7. Concurrencia de INSERTs y SELECTs simultaneos sobre la misma tabla
+        constexpr int kWriters = 4;
+        constexpr int kInsertsPerWriter = 15;
+        constexpr int kReaders = 4;
+        std::atomic<int> rwFailures{0};
+        std::vector<std::thread> threads;
+
+        for (int w = 0; w < kWriters; ++w) {
+            threads.emplace_back([&, w]() {
+                for (int i = 0; i < kInsertsPerWriter; ++i) {
+                    int id = 100 + w * 100 + i;
+                    auto r = exec.executeSQL(
+                        "INSERT INTO productos VALUES (" + std::to_string(id) +
+                        ", 'Prod_" + std::to_string(id) + "', 19.5, true);");
+                    if (!r.ok) {
+                        rwFailures.fetch_add(1);
+                    }
+                }
+            });
+        }
+        for (int rd = 0; rd < kReaders; ++rd) {
+            threads.emplace_back([&]() {
+                for (int i = 0; i < 20; ++i) {
+                    auto r = exec.executeSQL("SELECT id FROM productos;");
+                    if (!r.ok || r.rows.size() < 2) {
+                        rwFailures.fetch_add(1);
+                    }
+                }
+            });
+        }
+        for (auto& th : threads) th.join();
+
+        auto rCount = exec.executeSQL("SELECT id FROM productos;");
+        const size_t expectedRows = 2 + static_cast<size_t>(kWriters * kInsertsPerWriter);
+        check(rwFailures.load() == 0 && rCount.ok && rCount.rows.size() == expectedRows,
+              "4 escritores + 4 lectores concurrentes sobre la misma tabla sin corrupcion",
+              "fallos=" + std::to_string(rwFailures.load()) +
+                  ", filas=" + std::to_string(rCount.rows.size()));
+    }
+
+    // 8. Persistencia real tras reiniciar el motor (nueva instancia de QueryExecutor)
+    {
+        engine::QueryExecutor restarted(schemaPath);
+
+        auto rDbs = restarted.executeSQL("SHOW DATABASES;");
+        check(rDbs.ok && rDbs.rows.size() == 2,
+              "Persistencia tras reinicio: base de datos 'tienda' sigue registrada");
+
+        auto rUse = restarted.executeSQL("USE tienda;");
+        check(rUse.ok, "Persistencia tras reinicio: USE tienda exitoso");
+
+        auto rTables = restarted.executeSQL("SHOW TABLES;");
+        check(rTables.ok && rTables.rows.size() == 1 && rTables.rows[0][1] == "productos" &&
+                  rTables.rows[0][3] == "62",
+              "Persistencia tras reinicio: tabla 'productos' con 62 filas en disco");
+
+        auto rLookup = restarted.executeSQL("SELECT id, nombre FROM productos WHERE id = 205;");
+        check(rLookup.ok && rLookup.rows.size() == 1 && rLookup.rows[0][1] == "Prod_205",
+              "Persistencia tras reinicio: busqueda por BTree encuentra fila insertada previamente");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -366,6 +493,7 @@ int main() {
 
     testQueryExecution(executor, kRows);
     testMultithreadedSafety(executor, kRows);
+    testDDL_DML_PersistenceAndConcurrency(schemaPath);
 
     std::error_code ec;
     std::filesystem::remove_all(tmpDir, ec);

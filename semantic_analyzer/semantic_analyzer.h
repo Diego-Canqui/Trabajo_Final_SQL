@@ -23,8 +23,13 @@ struct SemanticResult {
     bool lexicalOrSyntaxFailed = false;
     parser_ll1::ParseResult parseResult;
     std::unique_ptr<SelectStmtNode> ast;
+    std::unique_ptr<ASTNode> statement;
     std::vector<SemanticError> errors;
     std::vector<SemanticError> warnings;
+
+    ASTNode* rootNode() const {
+        return ast ? static_cast<ASTNode*>(ast.get()) : statement.get();
+    }
 
     void printErrors(std::ostream& os) const;
     void printDecoratedAST(std::ostream& os) const;
@@ -44,6 +49,12 @@ public:
     bool analyzeAST(SelectStmtNode& stmt,
                     std::vector<SemanticError>& errors,
                     std::vector<SemanticError>& warnings) const;
+
+    bool analyzeInsertAST(InsertStmtNode& stmt,
+                          std::vector<SemanticError>& errors) const;
+
+    bool analyzeCreateTableAST(CreateTableStmtNode& stmt,
+                               std::vector<SemanticError>& errors) const;
 
 private:
     const CatalogManager& catalog_;
